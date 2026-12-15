@@ -54,6 +54,13 @@ source-level evidence is in
   (`io.github.kompheak7711.pdfkraft`) are PDFKraft's. The ArtCraft wordmark and logos, which are
   trademarks that PdfCraft's licence requires forks to remove, are not part of this repository.
 
+- **Split view.** Two open files side by side in one window, each scrolling and zooming on its
+  own: **View ▸ Split view**, or right-click a tab and choose **Open in Split View**. Click in a
+  half to make it the active one (the toolbar, panels and keyboard follow it), drag the divider
+  to resize, double-click it to even the halves, and close the split with the x on its bar. It
+  needs two open files; a third tab shows on its own and the pair comes back when you return to
+  either of its tabs.
+
 Everything else, from the renderer to the organizer, forms, redaction, printing, the headless CLI
 and the MCP server, is PdfCraft's work, unchanged.
 

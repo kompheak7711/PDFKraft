@@ -5,6 +5,8 @@ pub(crate) enum Action {
     Close(DocId),
     Reopen,
     Reveal(DocId),
+    /// Show the tab beside the active one, or end the split it is part of.
+    Split(DocId),
 }
 
 impl crate::PDFKraftApp {
@@ -31,6 +33,13 @@ impl crate::PDFKraftApp {
                             self.closed_tabs.pop();
                         }
                     }
+                }
+            }
+            Action::Split(id) => {
+                if self.in_split(id) {
+                    self.split = None;
+                } else {
+                    self.split_with(id);
                 }
             }
             Action::Reveal(id) => {

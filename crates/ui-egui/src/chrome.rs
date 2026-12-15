@@ -165,6 +165,12 @@ pub fn tab_strip(app: &mut PDFKraftApp, ui: &mut egui::Ui) {
                                         action = Some(crate::tab_context::Action::Reopen);
                                         ui.close();
                                     }
+                                    // Split view: this tab beside the active one, or the end of its split.
+                                    let split = if app.in_split(id) { tl!("Close Split View") } else { tl!("Open in Split View") };
+                                    if ui.add_enabled(app.in_split(id) || app.views.len() >= 2, egui::Button::new(split)).clicked() {
+                                        action = Some(crate::tab_context::Action::Split(id));
+                                        ui.close();
+                                    }
                                     let label = if cfg!(target_os = "macos") { tl!("Reveal in Finder") } else { tl!("Reveal in File Explorer") };
                                     if ui.add_enabled(reveal, egui::Button::new(label)).clicked() {
                                         action = Some(crate::tab_context::Action::Reveal(id));

@@ -17,6 +17,7 @@ Khmer font picker per text box (format panel; page_add_text khmer_font),edit,mus
 Khmer sans/serif and bold follow the item's family and weight,edit,should,no,yes,new
 Khmer word wrapping at zero-width spaces,edit,should,no,yes,new; glyph-safe; not dictionary-based
 Khmer shown in the interface (titles; file names; the text box),edit,must,no,yes,new: Noto Sans Khmer in the font stack
+Split view: two open files side by side; independent scroll and zoom,viewer,should,no,yes,new: View > Split view; tab menu; draggable divider
 Khmer in comments; form fields; typed signatures,annotate,could,no,no,still standard fonts; out of scope for this release
 Use a Khmer font installed on the computer to write into a PDF,edit,could,no,no,bundled faces only; installed fonts remain the interface fallback for scripts without a bundled face
 Headless tools (pdfkraft-cli run) and MCP server,agents,should,yes,yes,same code as upstream; Khmer covered by the automation test

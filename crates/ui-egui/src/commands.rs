@@ -291,6 +291,7 @@ impl PDFKraftApp {
                     return v.view_history(id == "view.next_view");
                 }
             }
+            "view.split" => self.toggle_split(),
             "view.next_tab" => self.step_tab(true),
             "view.previous_tab" => self.step_tab(false),
             "view.theme" => {

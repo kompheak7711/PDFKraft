@@ -1417,6 +1417,8 @@ impl Host for crate::PDFKraftApp {
         json!({
             "side_panels": crate::side_panels::state(self),
             "documents": docs,
+            // Split view: the two documents shown side by side and the left half's share of the width.
+            "split": self.split.as_ref().map(|s| json!({ "left": s.left.0, "right": s.right.0, "ratio": s.ratio })),
             "pending_opens": pending_opens,
             "active": active.map(|v| json!({
                 "doc": v.id.0,

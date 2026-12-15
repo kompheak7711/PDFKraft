@@ -145,6 +145,7 @@ pub mod portable;
 mod protect;
 mod recovery;
 pub mod scroll_speed;
+mod split_ui;
 #[cfg(not(target_arch = "wasm32"))]
 mod system_fonts;
 mod tab_context;
@@ -847,6 +848,8 @@ pub struct PDFKraftApp {
     /// Compare files: the chosen older document and the last result.
     pub compare_old: Option<DocId>,
     pub compare: Option<compare_ui::CompareState>,
+    /// Split view: the two documents shown side by side (View ▸ Split view), if any.
+    pub split: Option<split_ui::SplitState>,
     /// The JavaScript console and the Document JavaScripts draft.
     pub js_console: js_ui::JsConsole,
     pub doc_js: js_ui::DocJsDraft,
@@ -1218,6 +1221,7 @@ impl PDFKraftApp {
             pdfa: Default::default(),
             compare_old: None,
             compare: None,
+            split: None,
             js_console: Default::default(),
             doc_js: Default::default(),
             a11y: a11y_ui::A11yState::default(),
@@ -3719,6 +3723,8 @@ impl eframe::App for PDFKraftApp {
         for view in &mut self.views {
             view.begin_render_frame();
         }
+        // A split one of whose tabs has closed is over before anything is laid out.
+        self.prune_split();
         // The window shows the active document's name (or title, if it asks for that).
         let title = self
             .active
@@ -3775,7 +3781,10 @@ impl eframe::App for PDFKraftApp {
                     None => home::show(self, ui),
                     Some(index) => match compare_ui::side_by_side(self, index) {
                         Some((old, new)) => compare_ui::compare_area(self, old, new, ui),
-                        None => canvas::document_area(self, index, ui),
+                        None => match split_ui::halves(self, index) {
+                            Some((left, right)) => split_ui::split_area(self, left, right, ui),
+                            None => canvas::document_area(self, index, ui),
+                        },
                     },
                 }
             }
@@ -3801,8 +3810,9 @@ impl PDFKraftApp {
         self.combine_thumbs_frame(ctx);
         // Retire hidden documents before admitting the visible document's textures, so the
         // three cache limits apply to the application, regardless of how many tabs are open.
-        // Side by side: the comparison's old file renders alongside the active one.
-        let partner = self.active.and_then(|i| compare_ui::side_by_side(self, i)).map(|(old, _)| old);
+        // Side by side: the comparison's old file renders alongside the active one, and so does
+        // the other half of a split view.
+        let partner = self.active.and_then(|i| compare_ui::side_by_side(self, i).map(|(old, _)| old).or_else(|| split_ui::other_half(self, i)));
         for (i, view) in self.views.iter_mut().enumerate() {
             if Some(i) != self.active
                 && Some(i) != partner
