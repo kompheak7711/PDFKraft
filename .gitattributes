@@ -13,3 +13,7 @@
 *.ico binary
 *.png binary
 *.brotli binary
+
+# Committed OCR models and their licence text: bytes are hash-checked, never converted.
+assets/ocr-models/*.rten binary
+assets/ocr-models/*.txt -text

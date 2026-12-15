@@ -336,19 +336,45 @@ pub fn check(root: &Path, m: &Manifest, repo_files: &[String], lock: &BTreeSet<(
     problems
 }
 
-/// Download (if needed) and verify every `[[fetched]]` entry of `kind` into `dir`, with its licence
-/// text. Returns the paths of the fetched files. Uses `curl`, present on macOS, Windows 10+ and Linux.
+/// Where the repository keeps its own copies of the `kind = "model"` files and their licence text
+/// (`assets/ocr-models/README.md` says why). `fetch_all` takes a file from here before the network.
+const COMMITTED_MODELS: &str = "assets/ocr-models";
+
+/// Verify every `[[fetched]]` entry of `kind` into `dir`, with its licence text, and return the
+/// paths. Each file comes from the repository's committed copy when there is one with the recorded
+/// SHA-256, and is downloaded otherwise (with `curl`, present on macOS, Windows 10+ and Linux).
 pub fn fetch_all(m: &Manifest, dir: &Path, kind: &str) -> Result<Vec<PathBuf>> {
     std::fs::create_dir_all(dir)?;
+    let committed = root().join(COMMITTED_MODELS);
     let mut out = Vec::new();
     for f in m.fetched.iter().filter(|f| f.kind == kind) {
         let path = dir.join(&f.file);
-        fetch_verified(&f.url, &path, &f.sha256)?;
+        if !copy_verified(&committed.join(&f.file), &path, &f.sha256)? {
+            fetch_verified(&f.url, &path, &f.sha256)?;
+        }
         let licence = dir.join(format!("{}.LICENCE.txt", f.file));
-        fetch_verified(&f.licence_url, &licence, &f.licence_sha256)?;
+        if !copy_verified(&committed.join(format!("{}.txt", f.licence)), &licence, &f.licence_sha256)? {
+            fetch_verified(&f.licence_url, &licence, &f.licence_sha256)?;
+        }
         out.push(path);
     }
     Ok(out)
+}
+
+/// Put the committed copy `from` at `to` if its SHA-256 is `sha256`. `Ok(false)` means there is no
+/// usable committed copy (missing, or not the recorded bytes), so the caller downloads instead; a
+/// copy that matches but cannot be written is an error.
+fn copy_verified(from: &Path, to: &Path, sha256: &str) -> Result<bool> {
+    if std::fs::read(to).is_ok_and(|b| sha256_hex(&b) == sha256) {
+        return Ok(true);
+    }
+    let Ok(bytes) = std::fs::read(from) else { return Ok(false) };
+    if sha256_hex(&bytes) != sha256 {
+        println!("assets: {} is not the recorded file (SHA-256 differs); downloading instead", from.display());
+        return Ok(false);
+    }
+    std::fs::write(to, &bytes).with_context(|| format!("writing {}", to.display()))?;
+    Ok(true)
 }
 
 fn fetch_verified(url: &str, path: &Path, sha256: &str) -> Result<()> {
@@ -370,8 +396,8 @@ fn fetch_verified(url: &str, path: &Path, sha256: &str) -> Result<()> {
     Ok(())
 }
 
-/// `cargo xtask models [DIR]`: fetch the OCR models (`kind = "model"`) into `assets/models/` (git-ignored),
-/// where the app and tests look for them. Each comes with its licence (`<file>.LICENCE.txt`), and
+/// `cargo xtask models [DIR]`: put the OCR models (`kind = "model"`) into `assets/models/` (git-ignored),
+/// where the app and tests look for them, from the committed copies or else by download. Each comes with its licence (`<file>.LICENCE.txt`), and
 /// `ATTRIBUTION.txt` credits them all, so the release packages can ship the directory as it is.
 pub fn models(args: &[String]) -> Result<()> {
     let root = root();
@@ -477,6 +503,41 @@ mod tests {
         for f in models {
             assert!(text.contains(&f.file) && text.contains(&f.author) && text.contains(&f.licence), "{}", f.file);
         }
+    }
+
+    /// The address the models were downloaded from began refusing every request, which failed every
+    /// packaging run: the repository's own copies must be enough, with no network at all.
+    #[test]
+    fn every_model_and_its_licence_has_a_committed_copy_with_the_recorded_hash() {
+        let m = load(&root()).unwrap();
+        let committed = root().join(COMMITTED_MODELS);
+        let dir = std::env::temp_dir().join(format!("pdfkraft-xtask-models-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for f in m.fetched.iter().filter(|f| f.kind == "model") {
+            let to = dir.join(&f.file);
+            assert!(copy_verified(&committed.join(&f.file), &to, &f.sha256).unwrap(), "{}", f.file);
+            assert_eq!(sha256_hex(&std::fs::read(&to).unwrap()), f.sha256);
+            let licence = dir.join(format!("{}.LICENCE.txt", f.file));
+            assert!(copy_verified(&committed.join(format!("{}.txt", f.licence)), &licence, &f.licence_sha256).unwrap(), "{} licence", f.file);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A committed copy that is not the recorded bytes is never used: the caller downloads instead.
+    #[test]
+    fn a_committed_copy_with_the_wrong_bytes_is_refused() {
+        let dir = std::env::temp_dir().join(format!("pdfkraft-xtask-wrong-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (from, to) = (dir.join("from.rten"), dir.join("to.rten"));
+        std::fs::write(&from, b"not the model").unwrap();
+        assert!(!copy_verified(&from, &to, &sha256_hex(b"the model")).unwrap());
+        assert!(!to.exists(), "nothing is written for a mismatch");
+        assert!(!copy_verified(&dir.join("absent.rten"), &to, &sha256_hex(b"the model")).unwrap());
+        assert!(copy_verified(&from, &to, &sha256_hex(b"not the model")).unwrap());
+        assert_eq!(std::fs::read(&to).unwrap(), b"not the model");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     fn asset(path: &str, author: &str, kind: &str, licence: &str) -> Asset {
