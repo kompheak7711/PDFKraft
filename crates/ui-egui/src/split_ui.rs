@@ -158,7 +158,7 @@ pub(crate) fn split_area(app: &mut PDFKraftApp, left: usize, right: usize, ui: &
     // The divider, after the halves so it is the one hit between them.
     ui.painter().rect_filled(divider, 0.0, t.panel);
     ui.painter().vline(divider.center().x, divider.y_range(), Stroke::new(1.0, t.border));
-    let response = ui.interact(divider, ui.id().with("split-divider"), Sense::click_and_drag());
+    let response = ui.interact(divider, ui.scope_id().with("split-divider"), Sense::click_and_drag());
     if response.hovered() || response.dragged() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
     }
